@@ -207,9 +207,29 @@ in DB key order (symbol, then timestamp).
 
 ## Measured results
 
-The checked-in benchmark is a narrow baseline, not a general database ranking:
-five measured repetitions of 10,000 operations per workload after one warmup.
-The benchmark uses a fixed seed and a logarithmic latency histogram.
+A narrow baseline, not a general database ranking: medians of five measured
+repetitions per workload after one warmup, with a fixed seed and WAL sync set to
+`never`, so durable write cost is not measured.
+
+### Linux, 2 vCPUs, GCC `-O2` (2026-11-23)
+
+| Operations | Workload | Median throughput | Median p99 latency |
+|---:|---|---:|---:|
+| 10,000 | `readrandom-hit` | 1,216,045 ops/s | 1.25 us |
+| 10,000 | `fillrandom` | 77,110 ops/s | 31.4 us |
+| 100,000 | `readrandom-hit` | 285,699 ops/s | 19.8 us |
+| 100,000 | `fillrandom` | 77,640 ops/s | 31.2 us |
+
+At 10,000 operations the data stays in the memtable. At 100,000, part of it
+lives in an SSTable. Fixing the SSTable read path took that read row from
+16,952 ops/s (p99 128.5 us) to 285,699 ops/s (p99 19.8 us).
+
+```sh
+make bench
+./build/microfs_bench 10000 /tmp/microfs-results
+```
+
+### Earlier Windows baseline (2026-10-29, before the read-path fix)
 
 | Workload | Median throughput | Median p50 latency | Median p99 latency |
 |---|---:|---:|---:|
@@ -237,8 +257,8 @@ To reproduce the five-run benchmark on the Windows host:
 ```
 
 See [Benchmark methodology](docs/BENCHMARKS.md) for scope and interpretation.
-The broader workload matrix, configuration sweeps, TickStore benchmark,
-profiling, and measured before/after optimization study remain incomplete.
+The broader workload matrix, configuration sweeps, TickStore benchmark and
+profiling remain incomplete.
 
 ## On-disk design and project documentation
 
